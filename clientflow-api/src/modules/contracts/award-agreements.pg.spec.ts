@@ -97,6 +97,10 @@ describePg('award agreements (Postgres)', () => {
     const token = String(sent.publicContractUrl).split('/').pop()!;
     const opened = await contracts.openPublicContract(token);
     expect(opened.contract.purpose).toBe('award');
+    // An org admin is told in-app when the client returns the signed agreement.
+    const admin = await prisma.adminUser.create({
+      data: { organizationId, email: `admin-${Date.now()}@x.test`, passwordHash: 'x', role: 'org_admin' },
+    });
     const signed = await contracts.completePublicContract(
       token,
       { signedName: 'Pat Rivers', signedEmail: 'pat@x.test', agreedToTerms: true } as never,
@@ -119,6 +123,20 @@ describePg('award agreements (Postgres)', () => {
     expect(welcome).toBe(0);
     expect(history).toBe(0);
     expect(awardAfter.status).toBe('agreement_signed');
+    const notifications = await prisma.cfNotification.findMany({
+      where: { recipientAdminId: admin.id, type: 'CONTRACT_SIGNED' },
+    });
+    expect(notifications).toEqual([
+      expect.objectContaining({
+        type: 'CONTRACT_SIGNED',
+        title: 'Award agreement signed',
+        sourceType: 'contract',
+        sourceId: generated.contract.id,
+        clientId,
+        actionUrl: `/clients/${clientId}?tab=funding`,
+        readAt: null,
+      }),
+    ]);
     // Payments can now be recorded.
     await expect(funding.recordPayment(organizationId, award.id, { amount: 500, paymentDate: today, paymentMethod: 'check' }, actor, null))
       .resolves.toEqual(expect.objectContaining({ paymentState: 'paid' }));
