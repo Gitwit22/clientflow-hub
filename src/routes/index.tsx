@@ -7,6 +7,7 @@ import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { AddClientDialog } from "@/components/dialogs/AddClientDialog";
 import { lifecycleBucket } from "@/lib/client-lifecycle";
+import { unresolvedFailedCommunications } from "@/lib/client-send";
 import { clientProgramNames, hasOpenEnrollment } from "@/lib/enrollment-status";
 import { useAppState } from "@/lib/store";
 import { withoutTestRecords } from "@/lib/test-records";
@@ -78,10 +79,9 @@ function Dashboard() {
       .map((contract) => contract.clientId),
   );
   const draftContractClients = clients.filter((c) => draftContractClientIds.has(c.id));
+  // A failure that a later resend of the same email fixed no longer needs attention.
   const failedDeliveryClientIds = new Set(
-    communications
-      .filter((comm) => Boolean(comm.errorCode) || comm.status === "FAILED")
-      .map((comm) => comm.clientId),
+    unresolvedFailedCommunications(communications).map((comm) => comm.clientId),
   );
   const failedDeliveryClients = clients.filter((c) => failedDeliveryClientIds.has(c.id));
 

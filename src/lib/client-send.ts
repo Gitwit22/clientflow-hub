@@ -160,6 +160,42 @@ export function isDefinitiveFailure(error: unknown): boolean {
   return typeof (error as { status?: unknown } | null)?.status === "number";
 }
 
+function isFailedCommunication(communication: Communication): boolean {
+  return Boolean(communication.errorCode) || communication.status === "FAILED";
+}
+
+/** Same email to the same client: a resend creates a new row with these fields unchanged. */
+function sameEmail(a: Communication, b: Communication): boolean {
+  return (
+    a.clientId === b.clientId &&
+    a.type === b.type &&
+    (a.contractId ?? null) === (b.contractId ?? null) &&
+    (a.enrollmentId ?? null) === (b.enrollmentId ?? null) &&
+    a.subject === b.subject
+  );
+}
+
+/**
+ * Failed emails that still need staff action. Every send attempt is its own communication row and
+ * a failed row stays FAILED for the record, so a failure stops counting once a later attempt of the
+ * same email was SENT. Matching is deliberately strict: an unmatched failure stays visible.
+ */
+export function unresolvedFailedCommunications<T extends Communication>(
+  communications: readonly T[],
+): T[] {
+  return communications.filter(
+    (failed) =>
+      isFailedCommunication(failed) &&
+      !communications.some(
+        (other) =>
+          other.id !== failed.id &&
+          other.status === "SENT" &&
+          sameEmail(other, failed) &&
+          Date.parse(other.date) > Date.parse(failed.date),
+      ),
+  );
+}
+
 const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
 /**
