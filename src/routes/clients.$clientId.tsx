@@ -28,6 +28,7 @@ import {
   newIdempotencyKey,
   type SendKind,
   DOCUMENT_UPLOAD_ACCEPT,
+  unresolvedFailedCommunications,
 } from "@/lib/client-send";
 import {
   CLIENT_TABS,
@@ -447,7 +448,7 @@ function ClientProfile() {
   const recentActivity = [...logs]
     .sort((a, b) => Date.parse(b.timestamp) - Date.parse(a.timestamp))
     .slice(0, 5);
-  const failedComms = comms.filter((c) => c.status === "FAILED");
+  const failedComms = unresolvedFailedCommunications(comms);
   const openMonitoring = monitoring.filter((m) => m.active);
   const intakeSubmissions = s.intakeSubmissions.filter(
     (submission) => submission.clientId === client.id,

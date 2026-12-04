@@ -12,6 +12,7 @@ import {
   sendAvailability,
   welcomeSendState,
   recipientProblem,
+  unresolvedFailedCommunications,
 } from "./client-send";
 
 const contract = (overrides: Partial<Contract> = {}) =>
@@ -223,5 +224,72 @@ describe("recipientProblem", () => {
       /no contact name/,
     );
     expect(recipientProblem({ email: "pat@gmail.com", primaryContactName: "Pat" })).toBeNull();
+  });
+});
+
+describe("unresolvedFailedCommunications", () => {
+  const failed = (overrides: Partial<Communication> = {}) =>
+    communication({
+      id: "f1",
+      status: "FAILED",
+      errorCode: "n8n_http_500",
+      subject: "Welcome",
+      date: "2026-09-02T00:00:00.000Z",
+      sentAt: null,
+      ...overrides,
+    });
+  const ids = (list: Communication[]) => list.map((c) => c.id);
+
+  it("keeps a failure nobody has resent", () => {
+    expect(ids(unresolvedFailedCommunications([failed()]))).toEqual(["f1"]);
+  });
+
+  it("counts a row with an error code as failed (dashboard rule)", () => {
+    expect(ids(unresolvedFailedCommunications([failed({ status: "REQUESTED" })]))).toEqual(["f1"]);
+  });
+
+  it("drops a failure once a later resend of the same email was SENT", () => {
+    const resent = communication({
+      id: "s1",
+      subject: "Welcome",
+      date: "2026-09-03T00:00:00.000Z",
+    });
+    expect(unresolvedFailedCommunications([failed(), resent])).toEqual([]);
+  });
+
+  it("keeps a failure when the success came before it", () => {
+    const earlier = communication({
+      id: "s0",
+      subject: "Welcome",
+      date: "2026-09-01T00:00:00.000Z",
+    });
+    expect(ids(unresolvedFailedCommunications([failed(), earlier]))).toEqual(["f1"]);
+  });
+
+  it("keeps a failure when the later success was a different email", () => {
+    const later = "2026-09-03T00:00:00.000Z";
+    const others = [
+      communication({ id: "a", subject: "Welcome", type: "contract_email", date: later }),
+      communication({ id: "b", subject: "Welcome", contractId: "k2", date: later }),
+      communication({ id: "c", subject: "Other blast", date: later }),
+      communication({ id: "d", subject: "Welcome", clientId: "c2", date: later }),
+      communication({ id: "e", subject: "Welcome", enrollmentId: "e2", date: later }),
+    ];
+    expect(ids(unresolvedFailedCommunications([failed(), ...others]))).toEqual(["f1"]);
+  });
+
+  it("keeps a failure when the later attempt also failed or is still pending", () => {
+    const later = "2026-09-03T00:00:00.000Z";
+    const retryFailed = failed({ id: "f2", date: later });
+    const pending = communication({
+      id: "p",
+      subject: "Welcome",
+      status: "REQUESTED",
+      date: later,
+    });
+    expect(ids(unresolvedFailedCommunications([failed(), retryFailed, pending]))).toEqual([
+      "f1",
+      "f2",
+    ]);
   });
 });

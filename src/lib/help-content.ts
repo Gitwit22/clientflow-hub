@@ -123,7 +123,7 @@ export const HELP_TOPICS: HelpTopic[] = [
         type: "list",
         items: [
           "Onboarding, Active, Archived and Needs Attention give the headline counts.",
-          "Needs Attention lists clients missing a program, contracts waiting on staff, and emails that failed to send. Click a name to open the client.",
+          "Needs Attention lists clients missing a program, contracts waiting on staff, and emails that failed to send (cleared once a resend of that email goes through). Click a name to open the client.",
           "Recent activity and Upcoming follow-ups show what happened and what's next.",
         ],
       },
